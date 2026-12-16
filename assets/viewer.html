@@ -17,6 +17,7 @@ dl{margin:0;display:grid;grid-template-columns:4.6em 1fr;gap:.56em;font-size:cla
 dialog{width:min(540px,96vw);margin:0 0 0 auto;max-height:none;height:100dvh;padding:20px;border:none;background:#17191d;color:inherit}dialog[open]{display:flex;flex-direction:column;gap:12px}dialog::backdrop{background:#0009;backdrop-filter:blur(4px)}#items h2{color:var(--a);font-size:16px;margin:20px 10px 2px}#items p{padding:12px 4px;line-height:1.8}#items button{display:block;text-align:left;padding:15px 10px;width:100%;border-bottom:1px solid var(--edge);white-space:normal;background:transparent}#items button:hover,#items .current{background:#2a3031}#items time{margin-right:14px}#items small{color:#c0c4cb;font-size:14px;display:block;margin-top:5px}
 @media(max-width:960px){.stage{grid-template-columns:34% minmax(0,1fr)}.controls{gap:5px;flex-wrap:wrap}.controls button,select,header button{padding:7px 9px}article{padding:12px}.bar{gap:6px}dl{grid-template-columns:4em 1fr}.controls strong{display:none}}
 @media(max-width:700px){header{height:55px;gap:5px}header b{display:none}h1{font-size:14px}.stage{display:flex;height:auto;flex-direction:column;gap:12px;margin:10px 0}figure{width:min(100%,max(112.5px,19.125svh));height:34svh;min-height:200px;align-self:center;aspect-ratio:9/16;max-width:100%}aside{gap:8px}.controls{flex-wrap:wrap}.controls time{font-size:13px}.controls .sp,.stepEvent{display:none}.controls button,select{font-size:12px;padding:5px}.bar span{font-size:14px}.bar b{font-size:12px}nav button{font-size:14px}#play{height:32px;width:32px}#cards{flex:0 0 clamp(148px,calc(66svh - 345px),44svh);min-height:0}footer{position:sticky;bottom:0;background:#101113;padding-bottom:6px}#wave{height:30px}#quote{font-size:20px}dl{font-size:14px}.line{gap:6px}h2{font-size:16px}#shots button{flex:1!important;min-width:28px}}
+@media(max-width:420px){nav:has(>button:nth-child(6)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <main>
 <header><b>▥　声画拆解</b><h1 id="title"></h1><i class="sp"></i><button id="outline">总览</button><button id="index">时间轴</button><button id="full">全屏</button></header>
@@ -52,10 +53,11 @@ function draw(){
  const w=C.clientWidth,h=C.clientHeight,scale=x=>w*x/D;
  g.clearRect(0,0,w,h);
  const r=lock||once||current();if(r){g.fillStyle='#34473c';g.fillRect(scale(r[0]),0,scale(r[1]-r[0]),h)}
- if(d.waves){
+ if(d.waves&&key!=='ambience'){
  const n=Math.ceil(w/3);for(let i=0;i<n;i++){let a=d.waves[Math.floor(i*d.waves.length/n)],z=Math.max(1,a*(h-2));g.fillStyle=i/n<t/D?'#bdf89d':'#939ca8';g.fillRect(i*3,(h-z)/2,2,z)}
  }else{
- Object.values(T).forEach((list,j)=>list.forEach(x=>{g.fillStyle=['#92a0bb','#b1aaeb','#9a8fd2','#ddb789','#a4e59d'][j];g.fillRect(scale(x[0]),j*h/5+1,Math.max(1,scale(x[1]-x[0])-2),h/5-2)}))
+ const keys=Object.keys(d.labels),row=h/keys.length;
+ keys.forEach((k,j)=>T[k].forEach(x=>{g.fillStyle=['#92a0bb','#b1aaeb','#9a8fd2','#ddb789','#a4e59d','#66d4dc'][j];g.fillRect(scale(x[0]),j*row+1,Math.max(1,scale(x[1]-x[0])-2),Math.max(1,row-2))}))
  }
  g.fillStyle='#fff';g.fillRect(Math.min(w-2,scale(t)),0,2,h)
 }
@@ -79,15 +81,17 @@ function render(time){
  last=state;$('name').textContent=shot[2];$('number').textContent=pad(n+1)+' / '+pad(T.camera.length);
  $('prev').disabled=n===0;$('next').disabled=n===T.camera.length-1;
  shotButtons.forEach((b,i)=>b.classList.toggle('on',i===n));
- for(const [i,b] of [...$('tabs').children].entries())b.classList.toggle('on',Object.keys(T)[i]===key);
+ for(const [i,b] of [...$('tabs').children].entries())b.classList.toggle('on',Object.keys(d.labels)[i]===key);
  const panel=$('cards');panel.replaceChildren();panel.scrollTop=0;
+ if(key==='ambience'&&d.ambienceNote)panel.append(el('p',d.ambienceNote));
  for(const x of events){
  const a=el('article',''),head=el('div','','line');head.append(el('h2',x[2]),el('i','','sp'),el('time',stamp(x)));
  button(head,'↻ 重播',()=>{unlock();once=x;seek(x[0],true);play()});
+ if(key==='ambience')button(head,'循环',()=>{unlock();lock=x;$('loop').selectedIndex=1;seek(x[0],true);play()});
  const dl=el('dl','');for(const [k,z] of Object.entries(x[3])){if(!z||k==='台词')continue;dl.append(el('dt',k),el('dd',z,k==='动作脚本'?'scriptLine':k==='意图'?'purpose':''))}
  a.append(head,dl);panel.append(a)
  }
- if(!events.length){const after=T[key].find(x=>x[0]>t);panel.append(el('p','此时段没有可确认的'+d.labels[key]+'记录。'));if(after)button(panel,'跳至 '+fmt(after[0]),()=>seek(after[0]))}
+ if(!events.length&&(T[key].length||key!=='ambience')){const after=T[key].find(x=>x[0]>t);panel.append(el('p','此时段没有可确认的'+d.labels[key]+'记录。'));if(after)button(panel,'跳至 '+fmt(after[0]),()=>seek(after[0]))}
  }
  draw()
 }
@@ -113,7 +117,7 @@ $('play').onclick=v.onclick=toggle;$('speed').onchange=e=>v.playbackRate=parseFl
 $('slider').oninput=e=>seek(+e.target.value);
 function step(i){v.pause();seek(d.fps?(Math.floor(t*d.fps+.001)+i)/d.fps:t+i*gap)}
 $('forward').onclick=()=>step(1);$('back').onclick=()=>step(-1);
-function move(k,i){const z=i>0?T[k].find(x=>x[0]>t+.001):T[k].filter(x=>x[0]<(at(k,t).at(-1)?.[0]??t)-.001).at(-1);if(z)seek(z[0])}
+function move(k,i){const z=i>0?T[k].find(x=>x[0]>t+.001):T[k].filter(x=>x[0]<(k==='ambience'?t:at(k,t).at(-1)?.[0]??t)-.001).at(-1);if(z)seek(z[0])}
 $('prev').onclick=()=>move('camera',-1);$('next').onclick=()=>move('camera',1);$('prior').onclick=()=>move(key,-1);$('later').onclick=()=>move(key,1);
 $('mute').onclick=()=>{v.muted=!v.muted;$('mute').textContent=v.muted?'开声':'静音'};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').textContent='请用 F11'}};
@@ -133,7 +137,9 @@ function drawer(k){
    list.scrollTop=0;
    return
  }
- makeTabs('switch',k,drawer);for(const x of T[k]){
+ makeTabs('switch',k,drawer);
+ if(k==='ambience'&&d.ambienceNote)list.append(el('p',d.ambienceNote));
+ for(const x of T[k]){
  let b=button(list,'',()=>{box.close();setTab(k);seek(x[0])});b.append(el('time',fmt(x[0])),x[2],el('small',x[3].台词||x[3].动作脚本||x[3].意图||Object.values(x[3]).join('　')));
  if(x[0]<=t&&t<x[1])b.className='current'
  }

@@ -13,13 +13,19 @@ const str=s=>typeof s==='string' && s.trim().length>0;
 const clean=s=>s.replaceAll('|','｜').replace(/[\r\n]+/g,' ').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const t=s=>s.toFixed(2);
 const {tracks,duration}=d;
+if(Object.hasOwn(tracks,'ambience')){
+  Object.assign(labels,{sound:'人声',ambience:'环境声'});
+  assert(Array.isArray(tracks.ambience),'环境声应为数组');
+  assert(d.ambienceNote===undefined||str(d.ambienceNote),'环境声说明应为非空文本');
+  assert(tracks.ambience.length||str(d.ambienceNote),'环境声为空时需提供 ambienceNote 说明核听范围');
+}else assert(d.ambienceNote===undefined,'请同时提供 ambience 数组');
 assert(Number.isFinite(duration)&&duration>0&&str(d.title)&&Array.isArray(d.overview)&&d.overview.length&&d.overview.every(str));
 assert(d.fps==null||Number.isFinite(d.fps)&&d.fps>0);
 assert(d.waves==null||Array.isArray(d.waves)&&d.waves.length>1&&d.waves.every(x=>Number.isFinite(x)&&x>=0&&x<=1));
 const md=['# '+clean(d.title),'原片 '+t(duration)+' 秒 · '+tracks.camera.length+' 镜 · [打开声画对照](./声画对照.html)','时间为原片定位参考，动作与语音边界按可辨精度估计。左右以观众视角为准。',...d.overview.map(clean)];
 // Build the review links from the timed observations, keeping a single source of truth.
 const focus=[];
-for(const [key,field] of [['edit','核心事件'],['edit','视觉状态'],['action','道具状态'],['face','变化幅度'],['sound','声线档案'],['sound','交接']]){
+for(const [key,field] of [['edit','核心事件'],['edit','视觉状态'],['action','道具状态'],['face','变化幅度'],['sound','声线档案'],['sound','交接'],['ambience','混音要点']]){
   const rows=[];
   for(const [start,end,title,fields] of tracks[key]??[]){
     if(!str(fields[field]))continue;
@@ -52,14 +58,21 @@ if(actionGroups.length){
 for(const [k,label] of Object.entries(labels)){
   const events=tracks[k], continuous=k==='camera'||k==='edit';
   assert(Array.isArray(events)&&(!continuous||events.length),label+' 缺失');
-  md.push('## '+label,'| 秒 | 事件 | 观察与分析 |\n|---|---|---|');
+  md.push('## '+label);
+  if(k==='ambience'&&d.ambienceNote)md.push(clean(d.ambienceNote));
+  if(!events.length)continue;
+  md.push('| 秒 | 事件 | 观察与分析 |\n|---|---|---|');
   for(const [i,row] of events.entries()){
     const [a,b,name,fields]=row, ref=label+' '+(i+1);
     assert(Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&a<b&&b<=duration&&a>=(events[i-1]?.[0]??0)&&str(name),ref+' 时间或标题');
     assert(fields&&!Array.isArray(fields)&&typeof fields==='object'&&Object.keys(fields).length,ref);
     if(continuous)assert(a===(events[i-1]?.[1]??0)&&b===tracks.camera[i]?.[1],ref+' 切点不一致');
-    for(const key of ({camera:['景别','构图','机位','运镜'],edit:['切法','衔接'],action:['角色','动作脚本','动作细节']}[k]||[]))assert(str(fields[key]),ref+' 缺少'+key);
+    for(const key of ({camera:['景别','构图','机位','运镜'],edit:['切法','衔接'],action:['角色','动作脚本','动作细节'],ambience:['类别','声音','强弱']}[k]||[]))assert(str(fields[key]),ref+' 缺少'+key);
     for(const [key,val] of Object.entries(fields))assert(str(key)&&str(val),ref+' 空字段应省略');
+    if(k==='ambience'){
+      assert(!Object.hasOwn(fields,'台词'),ref+' 台词应归入人声');
+      assert(['底声','群体','动作音效','配乐','留白','混合'].includes(fields.类别),ref+' 类别无效');
+    }
     if(k==='sound'&&fields.台词){
       const who=fields.说话人;
       assert(str(who)&&str(fields.听话者)&&str(fields.依据)&&str(fields.语气)&&str(fields.节奏),ref+' 检查对白归属及语气');
